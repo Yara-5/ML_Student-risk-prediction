@@ -1,0 +1,21 @@
+body{font-family:system-ui,sans-serif;background:#f3f4f6;margin:0;padding:2rem 1rem}
+.card{max-width:520px;margin:auto;background:#fff;padding:2rem;border-radius:12px;box-shadow:0 2px 12px #0001}
+h1{font-size:1.4rem;margin-top:0}
+form{display:block}
+label{display:flex;flex-direction:column;font-size:.9rem;gap:.25rem}
+input,select{padding:.55rem;border:1px solid #ccc;border-radius:6px;font-size:1rem}
+button{padding:.65rem 1rem;border:0;border-radius:6px;background:#2563eb;color:#fff;font-size:1rem;cursor:pointer}
+button.pass{background:#16a34a}button.fail{background:#dc2626}
+#result{margin-top:1.5rem;border-top:1px solid #eee;padding-top:1rem}
+.bar{height:12px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin-bottom:1rem}
+#barfill{height:100%;width:0;background:#dc2626;transition:width .4s}
+.hint{color:#666;font-size:.85rem}.error{color:#dc2626}
+#outcome.Pass{color:#16a34a}#outcome.Fail{color:#dc2626}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+@media(max-width:480px){.grid{grid-template-columns:1fr}}
+.card{max-width:640px}
+fieldset{border:1px solid #e5e7eb;border-radius:8px;margin:0 0 1rem;padding:.8rem 1rem 1rem}
+legend{font-weight:600;padding:0 .4rem;color:#1f2937}
+.radio{display:flex;flex-direction:column;font-size:.9rem;gap:.25rem}
+.radio label.inline{flex-direction:row;align-items:center;display:inline-flex;gap:.3rem;margin-right:1rem}
+fieldset{min-width:0}

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Academic Risk Prediction</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="card">
+    <h1>Student Academic Risk Prediction</h1>
+    <form id="form">
+      <div id="fields"></div>
+      <button type="submit">Predict</button>
+    </form>
+
+    <section id="result" hidden>
+      <h2 id="outcome"></h2>
+      <p id="prob"></p>
+      <div class="bar"><div id="barfill"></div></div>
+
+      <h3>Record the actual outcome</h3>
+      <p class="hint">Submit only once the real result is known.</p>
+      <button class="pass" data-outcome="Pass">Student passed</button>
+      <button class="fail" data-outcome="Fail">Student failed</button>
+      <p id="fbmsg"></p>
+    </section>
+    <p id="error" class="error"></p>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
