@@ -4,3 +4,4 @@ __pycache__/
 feedback.db
 *.tmp
 venv/
+.venv/

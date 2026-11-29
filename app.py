@@ -1,5 +1,6 @@
 import os
 import threading
+import numpy as np
 import pandas as pd
 from apscheduler.schedulers.background import BackgroundScheduler
 from flask import Flask, jsonify, render_template, request
@@ -22,10 +23,17 @@ def reload_model():
         model = mp.load_model()
 
 
-def retrain_job():
-    result = mp.retrain(db.all_feedback())
-    if result.get("accepted"):
-        reload_model()
+def retrain_job(force=False):
+    fb = db.all_feedback()
+    latest = int(fb["id"].max()) if not fb.empty else 0
+    if not force and latest <= db.last_retrain_id():
+        result = {"accepted": False, "reason": "no new feedback since the last retraining"}
+    else:
+        result = mp.retrain(fb)          # original train split + ALL feedback, from scratch
+        if "reason" not in result:
+            db.set_last_retrain_id(latest)
+        if result.get("accepted"):
+            reload_model()
     print("Retrain:", result, flush=True)
     return result
 
@@ -37,15 +45,22 @@ scheduler.start()
 
 
 RANGES = {"attendance": (0, 100), "age": (0, 120)}
+MAX_MISSING = 5   # predictions allow up to this many blank fields (of 21)
 
 
-def clean_input(data):
-    """Validate request JSON -> dict of features, or raise ValueError."""
-    out = {}
+def clean_input(data, allow_missing=False):
+    """Validate request JSON -> (features, missing_fields), or raise ValueError.
+    Blank fields become NaN and are imputed by the model pipeline (only if allow_missing)."""
+    out, missing = {}, []
     for f in mp.NUMERIC:
+        raw = data.get(f)
+        if raw is None or str(raw).strip() == "":
+            out[f] = np.nan
+            missing.append(f)
+            continue
         try:
-            v = float(data[f])
-        except (KeyError, TypeError, ValueError):
+            v = float(raw)
+        except (TypeError, ValueError):
             raise ValueError(f"'{f}' must be a number")
         if v != v or v in (float("inf"), float("-inf")):
             raise ValueError(f"'{f}' must be a number")
@@ -54,15 +69,23 @@ def clean_input(data):
             raise ValueError(f"'{f}' must be between {lo} and {hi}")
         out[f] = v
     for f in mp.CATEGORICAL:
-        v = str(data.get(f, "")).strip()
+        v = str(data.get(f) or "").strip()
         if not v:
-            raise ValueError(f"'{f}' is required")
-        out[f] = v
-    return out
+            out[f] = np.nan
+            missing.append(f)
+        else:
+            out[f] = v
+    if missing and not allow_missing:
+        raise ValueError("all fields are required (missing: " + ", ".join(missing) + ")")
+    if len(missing) > MAX_MISSING:
+        raise ValueError(f"too many blank fields ({len(missing)}); please fill in at least "
+                         f"{len(mp.FEATURES) - MAX_MISSING} of {len(mp.FEATURES)}")
+    return out, missing
 
 
 def p_fail(features):
     df = pd.DataFrame([features])[mp.FEATURES]
+    df[mp.CATEGORICAL] = df[mp.CATEGORICAL].astype(object)
     with lock:
         proba = model.predict_proba(df)[0]
         classes = list(model.classes_)
@@ -83,7 +106,8 @@ def health():
 def options():
     """Form fields come from the config + trained encoder, so the UI needs no manual edits."""
     with lock:
-        cats = model.named_steps["pre"].named_transformers_["cat"].categories_
+        enc = model.named_steps["pre"].named_transformers_["cat"]
+        cats = enc.named_steps["oh"].categories_
     return jsonify(numeric=mp.NUMERIC,
                    categorical={c: [str(v) for v in vals]
                                 for c, vals in zip(mp.CATEGORICAL, cats)})
@@ -92,19 +116,21 @@ def options():
 @app.post("/api/predict")
 def predict():
     try:
-        features = clean_input(request.get_json(force=True, silent=True) or {})
+        features, missing = clean_input(request.get_json(force=True, silent=True) or {},
+                                        allow_missing=True)
     except ValueError as e:
         return jsonify(error=str(e)), 400
     pf = p_fail(features)
     return jsonify(prediction="Fail" if pf >= 0.5 else "Pass",
-                   probability_fail=round(pf, 4), probability_pass=round(1 - pf, 4))
+                   probability_fail=round(pf, 4), probability_pass=round(1 - pf, 4),
+                   missing_fields=missing)
 
 
 @app.post("/api/feedback")
 def feedback():
     data = request.get_json(force=True, silent=True) or {}
     try:
-        features = clean_input(data)
+        features, _ = clean_input(data)   # feedback must be complete: it becomes training data
     except ValueError as e:
         return jsonify(error=str(e)), 400
     actual = str(data.get("actual_outcome", "")).strip().capitalize()
@@ -116,7 +142,7 @@ def feedback():
 
 @app.post("/api/retrain")  # handy for demoing the online-learning bonus
 def retrain_now():
-    return jsonify(retrain_job())
+    return jsonify(retrain_job(force=request.args.get("force") == "1"))
 
 
 if __name__ == "__main__":

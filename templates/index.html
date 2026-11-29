@@ -10,6 +10,7 @@
   <main class="card">
     <h1>Student Academic Risk Prediction</h1>
     <form id="form">
+      <p class="hint">Fields you don't know can be left blank (up to 5); they will be estimated from typical values.</p>
       <div id="fields"></div>
       <button type="submit">Predict</button>
     </form>
@@ -17,10 +18,11 @@
     <section id="result" hidden>
       <h2 id="outcome"></h2>
       <p id="prob"></p>
+      <p id="missingnote" class="hint"></p>
       <div class="bar"><div id="barfill"></div></div>
 
       <h3>Record the actual outcome</h3>
-      <p class="hint">Submit only once the real result is known.</p>
+      <p class="hint">Submit only once the real result is known. All fields must be filled in to save feedback.</p>
       <button class="pass" data-outcome="Pass">Student passed</button>
       <button class="fail" data-outcome="Fail">Student failed</button>
       <p id="fbmsg"></p>

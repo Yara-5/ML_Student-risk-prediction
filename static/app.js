@@ -21,15 +21,15 @@ const label = n => LABELS[n] || pretty(n);
 function field(name, opts) {
   if (opts.numeric.includes(name)) {
     const extra = name === "attendance" ? ' min="0" max="100"' : "";
-    return `<label>${label(name)}<input type="number" step="any"${extra} name="${name}" required></label>`;
+    return `<label>${label(name)}<input type="number" step="any"${extra} name="${name}"></label>`;
   }
   const values = opts.categorical[name];
   if (values.length === 2 && values.includes("Yes") && values.includes("No"))
     return `<div class="radio"><span>${label(name)}</span>` +
       ["Yes", "No"].map((v, i) =>
-        `<label class="inline"><input type="radio" name="${name}" value="${v}"${i ? "" : " required"}> ${v}</label>`
+        `<label class="inline"><input type="radio" name="${name}" value="${v}"> ${v}</label>`
       ).join("") + `</div>`;
-  return `<label>${label(name)}<select name="${name}" required><option value="">Select…</option>` +
+  return `<label>${label(name)}<select name="${name}"><option value="">Select…</option>` +
     values.map(v => `<option>${v}</option>`).join("") + `</select></label>`;
 }
 
@@ -57,6 +57,9 @@ form.addEventListener("submit", async e => {
   const out = await res.json();
   if (!res.ok) { $("error").textContent = out.error; return; }
   last = {...data, predicted: out.prediction};
+  $("missingnote").textContent = out.missing_fields.length
+    ? "Estimated from typical values (left blank): " + out.missing_fields.map(pretty).join(", ")
+    : "";
   $("outcome").textContent = "Predicted: " + out.prediction;
   $("outcome").className = out.prediction;
   $("prob").textContent = `Probability of failure: ${(out.probability_fail * 100).toFixed(1)}%`;
@@ -70,7 +73,9 @@ document.querySelectorAll("[data-outcome]").forEach(btn =>
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({...last, actual_outcome: btn.dataset.outcome})
     });
-    $("fbmsg").textContent = res.ok ? "Thanks — saved for the next retraining." : "Could not save feedback.";
+    const r = await res.json();
+    $("fbmsg").textContent = res.ok ? "Thanks — saved for the next retraining."
+      : "Could not save feedback: " + r.error;
   }));
 
 buildForm();

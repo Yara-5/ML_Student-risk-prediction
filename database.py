@@ -18,6 +18,7 @@ def init():
             id INTEGER PRIMARY KEY AUTOINCREMENT, {', '.join(cols)},
             {mp.TARGET} TEXT NOT NULL, predicted TEXT,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
+        c.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
 
 
 def add(features, actual, predicted):
@@ -31,3 +32,15 @@ def add(features, actual, predicted):
 def all_feedback():
     with _conn() as c:
         return pd.read_sql_query("SELECT * FROM feedback", c)
+
+
+def last_retrain_id():
+    """Highest feedback id that the most recent retraining already included."""
+    with _conn() as c:
+        row = c.execute("SELECT value FROM meta WHERE key='last_retrain_id'").fetchone()
+    return int(row[0]) if row else 0
+
+
+def set_last_retrain_id(i):
+    with _conn() as c:
+        c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_retrain_id', ?)", (str(i),))

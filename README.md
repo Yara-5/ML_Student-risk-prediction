@@ -29,3 +29,8 @@ Advisors submit the *actual confirmed outcome*. Weekly (APScheduler inside the a
 original training split + all feedback are used to train a candidate model. It is evaluated on
 the fixed 20% test set and replaces the live model only if F1(Fail) is not worse by more than 0.01.
 `LogisticRegression` has no `partial_fit`, hence batch retraining.
+
+## Missing values
+Predictions accept up to 5 blank fields (of 21); the pipeline fills them with the training median / most
+frequent category and the API returns `missing_fields`. Feedback must be complete. Training drops rows with
+missing values. If the pipeline is changed, delete `artifacts/*.joblib` and run `python train_model.py` again.

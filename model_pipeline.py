@@ -6,8 +6,9 @@ import os
 import joblib
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -27,10 +28,15 @@ SEED = 42
 
 
 def build_pipeline():
+    # Imputers never change training (rows with missing values are dropped there);
+    # they fill blank fields at prediction time with the typical training value.
     pre = ColumnTransformer([
-        ("num", StandardScaler(), NUMERIC),
+        ("num", Pipeline([("imp", SimpleImputer(strategy="median")),
+                          ("sc", StandardScaler())]), NUMERIC),
         # drop="first" = same dummy columns as pd.get_dummies(drop_first=True)
-        ("cat", OneHotEncoder(drop="first", handle_unknown="ignore"), CATEGORICAL),
+        ("cat", Pipeline([("imp", SimpleImputer(strategy="most_frequent")),
+                          ("oh", OneHotEncoder(drop="first", handle_unknown="ignore"))]),
+         CATEGORICAL),
     ])
     return Pipeline([("pre", pre),
                      ("clf", LogisticRegression(max_iter=1000, random_state=SEED))])
@@ -59,6 +65,8 @@ def evaluate(model, test_df):
     y = encode_labels(test_df[TARGET])
     pred = model.predict(test_df[FEATURES])
     return {"accuracy": accuracy_score(y, pred),
+            "precision_fail": precision_score(y, pred, pos_label=0, zero_division=0),
+            "recall_fail": recall_score(y, pred, pos_label=0, zero_division=0),
             "f1_fail": f1_score(y, pred, pos_label=0, zero_division=0)}
 
 
