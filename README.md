@@ -3,10 +3,16 @@
 Logistic Regression model served by Flask, with a web UI and feedback-driven periodic retraining.
 
 ## Setup
-1. pip install -r requirements.txt
-2. `python app.py`
-3. -> http://localhost:5000
+```
+pip install -r requirements.txt
+```
+1. Put your RAW dataset at `data/student_performance_prediction.csv` (not the cleaned/encoded one).
+2. `python train_model.py`  (80/20 stratified split, seed 42, saves `artifacts/student_risk_model.joblib`)
+3. `python app.py`  -> http://localhost:5000
 
+The pipeline (see `model_pipeline.py`) drops final_grade, grade_category and student_id, standardizes the
+14 numeric features, one-hot encodes the 7 categorical ones, and trains Logistic Regression.
+Labels: Pass = 1, Fail = 0.
 
 ## API
 | Endpoint | Method | Purpose |
@@ -33,4 +39,4 @@ the fixed 20% test set and replaces the live model only if F1(Fail) is not worse
 ## Missing values
 Predictions accept up to 5 blank fields (of 21); the pipeline fills them with the training median / most
 frequent category and the API returns `missing_fields`. Feedback must be complete. Training drops rows with
-missing values. If the pipeline is changed, delete `artifacts/*.joblib` and run `python train_model.py` again.
+missing values. If you change the pipeline, delete `artifacts/*.joblib` and run `python train_model.py` again.

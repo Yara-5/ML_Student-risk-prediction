@@ -20,8 +20,9 @@ const label = n => LABELS[n] || pretty(n);
 
 function field(name, opts) {
   if (opts.numeric.includes(name)) {
-    const extra = name === "attendance" ? ' min="0" max="100"' : "";
-    return `<label>${label(name)}<input type="number" step="any"${extra} name="${name}"></label>`;
+    const [lo, hi] = opts.ranges[name];
+    return `<label>${label(name)} <span class="range">(${lo}\u2013${hi})</span>` +
+      `<input type="number" step="any" min="${lo}" max="${hi}" placeholder="${lo} to ${hi}" name="${name}"></label>`;
   }
   const values = opts.categorical[name];
   if (values.length === 2 && values.includes("Yes") && values.includes("No"))
@@ -35,7 +36,16 @@ function field(name, opts) {
 
 // Build the form from the server's field list, arranged into the groups above
 async function buildForm() {
-  const opts = await (await fetch("/api/options")).json();
+  let opts;
+  try {
+    const res = await fetch("/api/options");
+    if (!res.ok) throw new Error("server returned " + res.status);
+    opts = await res.json();
+  } catch (e) {
+    $("error").textContent = "Could not load the form (" + e.message + "). Open this page at " +
+      "http://localhost:5000 while 'python app.py' is running, and check its terminal for errors.";
+    return;
+  }
   const all = [...opts.numeric, ...Object.keys(opts.categorical)];
   const placed = new Set(GROUPS.flatMap(g => g[1]));
   const groups = GROUPS.map(([t, f]) => [t, f.filter(n => all.includes(n))]);

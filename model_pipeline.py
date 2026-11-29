@@ -13,8 +13,9 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-DATA_PATH = "data/student_performance_prediction.csv"   # the RAW csv, not the cleaned one
-MODEL_PATH = "artifacts/student_risk_model.joblib"
+BASE = os.path.dirname(os.path.abspath(__file__))        # paths work from any working directory
+DATA_PATH = os.path.join(BASE, "data", "student_performance_prediction.csv")   # the RAW csv
+MODEL_PATH = os.path.join(BASE, "artifacts", "student_risk_model.joblib")
 TARGET = "pass_fail"
 NUMERIC = ["age", "study_hours", "attendance", "sleep_hours", "previous_grade",
            "assignments_completed", "practice_tests_taken", "group_study_hours",
@@ -25,6 +26,17 @@ CATEGORICAL = ["gender", "device_type", "school_type", "extracurriculars",
 FEATURES = NUMERIC + CATEGORICAL
 # dropped from the dataset as leaky / useless: final_grade, grade_category, student_id
 SEED = 42
+
+# Valid input ranges: shown in the form and enforced by the API. Adjust if your data differs
+# (train_model.py prints the observed min/max next to these so you can check).
+HOUR_FEATURES = ["study_hours", "sleep_hours", "group_study_hours", "screen_time", "social_media_hours"]
+RANGES = {"age": (10, 100), "attendance": (0, 100), "previous_grade": (0, 100),
+          **{f: (0, 24) for f in HOUR_FEATURES}}      # hours: up to 24 per day
+DEFAULT_RANGE = (0, 10)      # remaining features: scores and counts
+
+
+def range_of(feature):
+    return RANGES.get(feature, DEFAULT_RANGE)
 
 
 def build_pipeline():
@@ -48,7 +60,8 @@ def encode_labels(series):
 
 
 def load_data():
-    df = pd.read_csv(DATA_PATH)
+    # keep_default_na=False: the club value "None" is a real category, not a missing value
+    df = pd.read_csv(DATA_PATH, keep_default_na=False, na_values=[""])
     df.columns = df.columns.str.strip().str.lower()
     df = df[FEATURES + [TARGET]].dropna()
     for c in CATEGORICAL:
@@ -102,5 +115,11 @@ def retrain(feedback_df):
     accepted = new["f1_fail"] >= old["f1_fail"] - 0.01
     if accepted:
         save_model(candidate)
-    return {"accepted": accepted, "old": old, "new": new,
-            "feedback_rows": len(feedback_df)}
+    result = {"accepted": accepted, "saved": accepted,
+              "message": "new model saved and loaded" if accepted else
+                         "candidate rejected: its Fail-F1 on the test set dropped by more than 0.01, kept the old model",
+              "feedback_rows": len(feedback_df)}
+    for k in new:                         # flat keys so PowerShell shows every value
+        result[f"{k}_old"] = round(float(old[k]), 10)
+        result[f"{k}_new"] = round(float(new[k]), 10)
+    return result

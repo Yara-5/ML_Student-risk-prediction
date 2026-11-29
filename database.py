@@ -4,7 +4,7 @@ import sqlite3
 import pandas as pd
 import model_pipeline as mp
 
-DB_PATH = os.getenv("DB_PATH", "feedback.db")
+DB_PATH = os.getenv("DB_PATH", os.path.join(mp.BASE, "feedback.db"))
 
 
 def _conn():

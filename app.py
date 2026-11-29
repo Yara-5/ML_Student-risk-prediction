@@ -1,5 +1,6 @@
 import os
 import threading
+import time
 import numpy as np
 import pandas as pd
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -10,11 +11,22 @@ import model_pipeline as mp
 
 app = Flask(__name__)
 db.init()
-if not os.path.exists(mp.MODEL_PATH):
-    mp.train_initial()          # first start: train automatically
+
+
+def load_or_train():
+    """Load the saved model; if it is missing or from an older code version, train a fresh one."""
+    try:
+        m = mp.load_model()
+        m.named_steps["pre"].named_transformers_["cat"].named_steps["oh"]   # current structure?
+        return m
+    except Exception as e:
+        print(f"Saved model missing or outdated ({type(e).__name__}); training a new one...", flush=True)
+        print("Metrics:", mp.train_initial(), flush=True)
+        return mp.load_model()
+
 
 lock = threading.Lock()
-model = mp.load_model()
+model = load_or_train()
 
 
 def reload_model():
@@ -34,6 +46,8 @@ def retrain_job(force=False):
             db.set_last_retrain_id(latest)
         if result.get("accepted"):
             reload_model()
+    result["model_file_modified"] = time.strftime(
+        "%Y-%m-%d %H:%M:%S", time.localtime(os.path.getmtime(mp.MODEL_PATH)))
     print("Retrain:", result, flush=True)
     return result
 
@@ -44,7 +58,6 @@ scheduler.add_job(retrain_job, "interval", weeks=1)
 scheduler.start()
 
 
-RANGES = {"attendance": (0, 100), "age": (0, 120)}
 MAX_MISSING = 5   # predictions allow up to this many blank fields (of 21)
 
 
@@ -64,8 +77,8 @@ def clean_input(data, allow_missing=False):
             raise ValueError(f"'{f}' must be a number")
         if v != v or v in (float("inf"), float("-inf")):
             raise ValueError(f"'{f}' must be a number")
-        lo, hi = RANGES.get(f, (None, None))
-        if lo is not None and not lo <= v <= hi:
+        lo, hi = mp.range_of(f)
+        if not lo <= v <= hi:
             raise ValueError(f"'{f}' must be between {lo} and {hi}")
         out[f] = v
     for f in mp.CATEGORICAL:
@@ -109,6 +122,7 @@ def options():
         enc = model.named_steps["pre"].named_transformers_["cat"]
         cats = enc.named_steps["oh"].categories_
     return jsonify(numeric=mp.NUMERIC,
+                   ranges={f: list(mp.range_of(f)) for f in mp.NUMERIC},
                    categorical={c: [str(v) for v in vals]
                                 for c, vals in zip(mp.CATEGORICAL, cats)})
 
